@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Kontrol Pengisian Fuel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        .hidden { display: none; }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 24px;
+            border-radius: 8px;
+            max-width: 400px;
+            width: 90%;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Modal Konfirmasi Hapus -->
+    <div id="deleteModal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-lg font-bold text-gray-800 mb-4">Konfirmasi Hapus</h3>
+            <p class="text-gray-600 mb-6">Apakah Anda yakin ingin menghapus data ini?</p>
+            <div class="flex gap-3 justify-end">
+                <button onclick="cancelDelete()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300">
+                    Batal
+                </button>
+                <button onclick="confirmDelete()" class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700">
+                    Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifikasi Toast -->
+    <div id="toast" class="hidden fixed top-4 right-4 bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+        <p id="toastMessage"></p>
+    </div>
+    <div id="app" class="min-h-screen p-4">
+        <!-- Form Input -->
+        <div id="formContainer" class="hidden">
+            <div class="max-w-2xl mx-auto bg-white rounded-lg shadow-lg p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">Input Data Pengisian Fuel</h2>
+                    <button onclick="closeForm()" class="text-gray-500 hover:text-gray-700">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal *</label>
+                            <input type="date" id="tanggal" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Jam</label>
+                            <input type="time" id="jam" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Lokasi</label>
+                        <input type="text" id="lokasi" placeholder="Nama lokasi pengisian" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Kilometer</label>
+                        <input type="number" id="kilometer" placeholder="Kilometer kendaraan" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Nama Driver *</label>
+                        <input type="text" id="namaDriver" placeholder="Nama petugas driver" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Foto Driver</label>
+                        <input type="file" id="fotoDriver" accept="image/*" class="w-full p-2 border rounded-lg">
+                        <img id="previewDriver" class="mt-2 w-32 h-32 object-cover rounded-lg hidden">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Unit LV</label>
+                        <input type="text" id="unitLv" placeholder="Nomor unit kendaraan" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah Liter *</label>
+                        <input type="number" step="0.01" id="jumlahLiter" placeholder="Jumlah liter fuel" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Foto Nota</label>
+                        <input type="file" id="fotoBukti" accept="image/*" class="w-full p-2 border rounded-lg">
+                        <img id="previewNota" class="mt-2 w-full max-h-48 object-contain rounded-lg hidden">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Keterangan</label>
+                        <textarea id="keterangan" placeholder="Keterangan tambahan" rows="3" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500"></textarea>
+                    </div>
+
+                    <div class="flex gap-3 pt-4">
+                        <button onclick="saveRecord()" class="flex-1 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-medium">
+                            Simpan Data
+                        </button>
+                        <button onclick="closeForm()" class="px-6 bg-gray-200 text-gray-700 py-3 rounded-lg hover:bg-gray-300 font-medium">
+                            Batal
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard -->
+        <div id="mainContainer">
+            <div class="max-w-7xl mx-auto">
+                <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h1 class="text-3xl font-bold text-gray-800">Sistem Kontrol Pengisian Fuel</h1>
+                        <button onclick="showForm()" class="flex items-center gap-2 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            Input Data
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <p class="text-sm text-blue-600 font-medium">Total Pengisian</p>
+                            <p id="totalPengisian" class="text-2xl font-bold text-blue-800">0</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded-lg">
+                            <p class="text-sm text-green-600 font-medium">Total Liter</p>
+                            <p id="totalLiter" class="text-2xl font-bold text-green-800">0 L</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <p class="text-sm text-purple-600 font-medium">Rata-rata</p>
+                            <p id="rataRata" class="text-2xl font-bold text-purple-800">0 L</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row gap-4 mb-6">
+                        <div class="flex-1 relative">
+                            <svg class="absolute left-3 top-3 text-gray-400 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                            <input type="text" id="searchInput" placeholder="Cari driver, lokasi, atau unit..." onkeyup="filterRecords()" class="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="relative">
+                                <svg class="absolute left-3 top-3 text-gray-400 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                                <input type="date" id="filterDateFrom" onchange="filterRecords()" placeholder="Dari Tanggal" class="w-full md:w-auto pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div class="relative">
+                                <svg class="absolute left-3 top-3 text-gray-400 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                                <input type="date" id="filterDateTo" onchange="filterRecords()" placeholder="Sampai Tanggal" class="w-full md:w-auto pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <button onclick="setOneMonthFilter()" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 whitespace-nowrap">
+                                1 Bulan
+                            </button>
+                            <button onclick="clearFilters()" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700">
+                                Reset
+                            </button>
+                        </div>
+                        <button onclick="exportToExcel()" class="flex items-center justify-center gap-2 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            Export Excel
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-100">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">No</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Tanggal</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Jam</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Kilometer</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Driver</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Unit LV</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Liter</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Lokasi</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Foto</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Keterangan</th>
+                                    <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody" class="divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="11" class="px-4 py-8 text-center text-gray-500">
+                                        Belum ada data. Klik "Input Data" untuk menambahkan.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="chartContainer" class="mt-6 bg-gray-50 p-4 rounded-lg hidden">
+                        <h3 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                            </svg>
+                            Grafik Pemakaian Fuel (10 Data Terakhir)
+                        </h3>
+                        <canvas id="fuelChart" height="80"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let db;
+        let allRecords = [];
+        let fuelChart = null;
+        let editingId = null;
+        let deleteId = null;
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            
+            toastMessage.textContent = message;
+            toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 ${type === 'success' ? 'bg-green-600' : 'bg-red-600'} text-white`;
+            toast.classList.remove('hidden');
+            
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Initialize IndexedDB
+        window.onload = function() {
+            const request = indexedDB.open('FuelControlDB', 1);
+            
+            request.onerror = () => console.error('Database failed to open');
+            
+            request.onsuccess = (e) => {
+                db = e.target.result;
+                loadRecords();
+            };
+            
+            request.onupgradeneeded = (e) => {
+                db = e.target.result;
+                if (!db.objectStoreNames.contains('fuelRecords')) {
+                    const objectStore = db.createObjectStore('fuelRecords', { keyPath: 'id', autoIncrement: true });
+                    objectStore.createIndex('tanggal', 'tanggal', { unique: false });
+                    objectStore.createIndex('lokasi', 'lokasi', { unique: false });
+                }
+            };
+
+            // Image preview handlers
+            document.getElementById('fotoDriver').onchange = function(e) {
+                previewImage(e, 'previewDriver');
+            };
+            document.getElementById('fotoBukti').onchange = function(e) {
+                previewImage(e, 'previewNota');
+            };
+        };
+
+        function previewImage(e, previewId) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const preview = document.getElementById(previewId);
+                    preview.src = event.target.result;
+                    preview.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function showForm() {
+            editingId = null;
+            document.getElementById('formContainer').classList.remove('hidden');
+            document.getElementById('mainContainer').classList.add('hidden');
+        }
+
+        function closeForm() {
+            document.getElementById('formContainer').classList.add('hidden');
+            document.getElementById('mainContainer').classList.remove('hidden');
+            resetForm();
+        }
+
+        function resetForm() {
+            document.getElementById('tanggal').value = '';
+            document.getElementById('jam').value = '';
+            document.getElementById('lokasi').value = '';
+            document.getElementById('kilometer').value = '';
+            document.getElementById('namaDriver').value = '';
+            document.getElementById('unitLv').value = '';
+            document.getElementById('jumlahLiter').value = '';
+            document.getElementById('keterangan').value = '';
+            document.getElementById('fotoDriver').value = '';
+            document.getElementById('fotoBukti').value = '';
+            document.getElementById('previewDriver').classList.add('hidden');
+            document.getElementById('previewNota').classList.add('hidden');
+        }
+
+        function saveRecord() {
+            const tanggal = document.getElementById('tanggal').value;
+            const namaDriver = document.getElementById('namaDriver').value;
+            const jumlahLiter = document.getElementById('jumlahLiter').value;
+
+            if (!tanggal || !namaDriver || !jumlahLiter) {
+                showToast('Mohon isi semua field yang wajib!', 'error');
+                return;
+            }
+
+            const record = {
+                tanggal: tanggal,
+                jam: document.getElementById('jam').value,
+                lokasi: document.getElementById('lokasi').value,
+                kilometer: document.getElementById('kilometer').value,
+                namaDriver: namaDriver,
+                fotoDriver: document.getElementById('previewDriver').src || null,
+                unitLv: document.getElementById('unitLv').value,
+                jumlahLiter: jumlahLiter,
+                fotoBukti: document.getElementById('previewNota').src || null,
+                keterangan: document.getElementById('keterangan').value,
+                createdAt: editingId ? allRecords.find(r => r.id === editingId).createdAt : new Date().toISOString()
+            };
+
+            const transaction = db.transaction(['fuelRecords'], 'readwrite');
+            const objectStore = transaction.objectStore('fuelRecords');
+            
+            if (editingId) {
+                record.id = editingId;
+                objectStore.put(record);
+            } else {
+                objectStore.add(record);
+            }
+
+            transaction.oncomplete = () => {
+                loadRecords();
+                closeForm();
+                showToast(editingId ? 'Data berhasil diupdate!' : 'Data berhasil disimpan!');
+                editingId = null;
+            };
+        }
+
+        function loadRecords() {
+            const transaction = db.transaction(['fuelRecords'], 'readonly');
+            const objectStore = transaction.objectStore('fuelRecords');
+            const request = objectStore.getAll();
+
+            request.onsuccess = () => {
+                allRecords = request.result || [];
+                filterRecords(); // Call filter to update stats and display
+            };
+        }
+
+        function updateStats(records = allRecords) {
+            const total = records.length;
+            const totalLiter = records.reduce((sum, record) => sum + (parseFloat(record.jumlahLiter) || 0), 0);
+            const average = total > 0 ? totalLiter / total : 0;
+
+            document.getElementById('totalPengisian').textContent = total;
+            document.getElementById('totalLiter').textContent = totalLiter.toFixed(2) + ' L';
+            document.getElementById('rataRata').textContent = average.toFixed(2) + ' L';
+        }
+
+        function displayRecords(records) {
+            const tbody = document.getElementById('tableBody');
+            
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="11" class="px-4 py-8 text-center text-gray-500">Belum ada data. Klik "Input Data" untuk menambahkan.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = records.map((record, index) => `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 text-sm">${index + 1}</td>
+                    <td class="px-4 py-3 text-sm">${record.tanggal}</td>
+                    <td class="px-4 py-3 text-sm">${record.jam}</td>
+                    <td class="px-4 py-3 text-sm">${record.kilometer}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            ${record.fotoDriver ? `<img src="${record.fotoDriver}" alt="Driver" class="w-10 h-10 rounded-full object-cover">` : ''}
+                            <span class="text-sm">${record.namaDriver}</span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-sm">${record.unitLv}</td>
+                    <td class="px-4 py-3 text-sm font-semibold text-blue-600">${record.jumlahLiter} L</td>
+                    <td class="px-4 py-3 text-sm">${record.lokasi}</td>
+                    <td class="px-4 py-3">
+                        ${record.fotoBukti ? `<img src="${record.fotoBukti}" alt="Nota" class="w-16 h-16 object-cover rounded cursor-pointer">` : ''}
+                    </td>
+                    <td class="px-4 py-3 text-sm">${record.keterangan}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex gap-2">
+                            <button onclick="editRecord(${record.id})" class="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600 text-sm">
+                                Edit
+                            </button>
+                            <button onclick="deleteRecord(${record.id})" class="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 text-sm">
+                                Hapus
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function filterRecords() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filterDateFrom = document.getElementById('filterDateFrom').value;
+            const filterDateTo = document.getElementById('filterDateTo').value;
+
+            const filtered = allRecords.filter(record => {
+                const matchesSearch = !searchTerm || 
+                    (record.namaDriver && record.namaDriver.toLowerCase().includes(searchTerm)) ||
+                    (record.lokasi && record.lokasi.toLowerCase().includes(searchTerm)) ||
+                    (record.unitLv && record.unitLv.toLowerCase().includes(searchTerm));
+                
+                let matchesDate = true;
+                if (filterDateFrom && filterDateTo) {
+                    matchesDate = record.tanggal >= filterDateFrom && record.tanggal <= filterDateTo;
+                } else if (filterDateFrom) {
+                    matchesDate = record.tanggal >= filterDateFrom;
+                } else if (filterDateTo) {
+                    matchesDate = record.tanggal <= filterDateTo;
+                }
+                
+                return matchesSearch && matchesDate;
+            });
+
+            updateStats(filtered);
+            displayRecords(filtered);
+            updateChart();
+        }
+
+        function setOneMonthFilter() {
+            const today = new Date();
+            const oneMonthAgo = new Date();
+            oneMonthAgo.setMonth(today.getMonth() - 1);
+
+            document.getElementById('filterDateFrom').value = oneMonthAgo.toISOString().split('T')[0];
+            document.getElementById('filterDateTo').value = today.toISOString().split('T')[0];
+            filterRecords();
+        }
+
+        function clearFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('filterDateFrom').value = '';
+            document.getElementById('filterDateTo').value = '';
+            
+            // Update stats with all records
+            updateStats(allRecords);
+            displayRecords(allRecords);
+            updateChart();
+        }
+
+        function updateChart() {
+            if (allRecords.length === 0) {
+                document.getElementById('chartContainer').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('chartContainer').classList.remove('hidden');
+
+            const sorted = [...allRecords].sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal));
+            const last10 = sorted.slice(-10);
+
+            const labels = last10.map(r => r.tanggal);
+            const data = last10.map(r => parseFloat(r.jumlahLiter) || 0);
+
+            if (fuelChart) {
+                fuelChart.destroy();
+            }
+
+            const ctx = document.getElementById('fuelChart').getContext('2d');
+            fuelChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Liter',
+                        data: data,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function exportToExcel() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filterDateFrom = document.getElementById('filterDateFrom').value;
+            const filterDateTo = document.getElementById('filterDateTo').value;
+
+            const filtered = allRecords.filter(record => {
+                const matchesSearch = !searchTerm || 
+                    (record.namaDriver && record.namaDriver.toLowerCase().includes(searchTerm)) ||
+                    (record.lokasi && record.lokasi.toLowerCase().includes(searchTerm)) ||
+                    (record.unitLv && record.unitLv.toLowerCase().includes(searchTerm));
+                
+                let matchesDate = true;
+                if (filterDateFrom && filterDateTo) {
+                    matchesDate = record.tanggal >= filterDateFrom && record.tanggal <= filterDateTo;
+                } else if (filterDateFrom) {
+                    matchesDate = record.tanggal >= filterDateFrom;
+                } else if (filterDateTo) {
+                    matchesDate = record.tanggal <= filterDateTo;
+                }
+                
+                return matchesSearch && matchesDate;
+            });
+
+            if (filtered.length === 0) {
+                showToast('Tidak ada data untuk diexport', 'error');
+                return;
+            }
+
+            let csv = '\ufeff'; // BOM for UTF-8
+            csv += 'No,Tanggal,Jam,Kilometer,Nama Driver,Unit LV,Jumlah Liter,Lokasi,Keterangan\n';
+            
+            filtered.forEach((record, index) => {
+                const keterangan = (record.keterangan || '').replace(/"/g, '""');
+                csv += `${index + 1},${record.tanggal || ''},${record.jam || ''},${record.kilometer || ''},${record.namaDriver || ''},${record.unitLv || ''},${record.jumlahLiter || ''},${record.lokasi || ''},"${keterangan}"\n`;
+            });
+            
+            try {
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = `fuel_report_${new Date().toISOString().split('T')[0]}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                
+                // Cleanup
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 100);
+                
+                showToast(`${filtered.length} data berhasil diexport!`);
+            } catch (error) {
+                console.error('Export error:', error);
+                showToast('Gagal export data', 'error');
+            }
+        }
+
+        function editRecord(id) {
+            const record = allRecords.find(r => r.id === id);
+            if (!record) return;
+
+            editingId = id;
+
+            document.getElementById('tanggal').value = record.tanggal;
+            document.getElementById('jam').value = record.jam;
+            document.getElementById('lokasi').value = record.lokasi;
+            document.getElementById('kilometer').value = record.kilometer;
+            document.getElementById('namaDriver').value = record.namaDriver;
+            document.getElementById('unitLv').value = record.unitLv;
+            document.getElementById('jumlahLiter').value = record.jumlahLiter;
+            document.getElementById('keterangan').value = record.keterangan;
+
+            if (record.fotoDriver) {
+                document.getElementById('previewDriver').src = record.fotoDriver;
+                document.getElementById('previewDriver').classList.remove('hidden');
+            }
+
+            if (record.fotoBukti) {
+                document.getElementById('previewNota').src = record.fotoBukti;
+                document.getElementById('previewNota').classList.remove('hidden');
+            }
+
+            showForm();
+        }
+
+        function deleteRecord(id) {
+            deleteId = id;
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+
+        function cancelDelete() {
+            deleteId = null;
+            document.getElementById('deleteModal').classList.add('hidden');
+        }
+
+        function confirmDelete() {
+            if (!deleteId) return;
+
+            const transaction = db.transaction(['fuelRecords'], 'readwrite');
+            const objectStore = transaction.objectStore('fuelRecords');
+            objectStore.delete(deleteId);
+
+            transaction.oncomplete = () => {
+                loadRecords();
+                cancelDelete();
+                showToast('Data berhasil dihapus!');
+            };
+        }
+    </script>
+</body>
+</html>
